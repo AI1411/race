@@ -53,3 +53,14 @@ with tempfile.TemporaryDirectory() as d:
     assert run("--bench", "2", "echo a >> log", "echo b >> log").count("failed=0") == 2
     assert Path("log").read_text() == "a\nb\na\nb\n"
 print("CLI checks passed")
+
+with tempfile.TemporaryDirectory() as d:
+    os.chdir(d)
+    s = run("--first-success", "--job", "a", "echo foo", "--job", "b", "sleep 1")
+    assert "[a] foo" in s and "Winner a" in s and "winner-canceled 1 b" in s
+    run("--job", "a", "touch fail", "--job", "a", "true", code=2)
+    assert "parallel" in run("--dry-run", "touch fail")
+    assert not Path("fail").exists()
+    assert "failed 1" in run("--progress", "false", code=1)
+    assert "fastest" in run("--bench", "1", "true")
+    assert "timeout 1" in run("--timeout", "1s", "sleep 2", code=124)

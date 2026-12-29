@@ -48,8 +48,27 @@ def main():
     parser.add_argument("--first-success", action="store_true")
     parser.add_argument("--timeout")
     parser.add_argument("--bench", type=int)
-    parser.add_argument("commands", nargs="+")
+    parser.add_argument("--job", nargs=2, action="append", metavar=("NAME", "COMMAND"))
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--progress", action="store_true")
+    parser.add_argument("commands", nargs="*")
     a = parser.parse_args()
+    if a.job:
+        labels = [name.strip() for name, _ in a.job]
+        if (
+            a.commands
+            or len(labels) != len(set(labels))
+            or any(not name.strip() or not name.isprintable() for name, _ in a.job)
+        ):
+            parser.error(
+                "use unique names: --job test 'npm test' --job lint 'npm run lint'"
+            )
+        a.commands = [cmd for _, cmd in a.job]
+    else:
+        labels = list(map(str, range(1, len(a.commands) + 1)))
+    if not a.commands:
+        parser.error("expected at least one command")
+    a.labels = labels
     if (
         any(not c.strip() for c in a.commands)
         or a.timeout is not None
@@ -58,6 +77,18 @@ def main():
         parser.error("invalid command or timeout")
     if a.bench is not None and (a.bench < 1 or a.first_success):
         parser.error("invalid benchmark options")
+    if a.dry_run:
+        mode = (
+            f"sequential x{a.bench}"
+            if a.bench
+            else "first success"
+            if a.first_success
+            else "parallel"
+        )
+        print(f"{len(labels)} jobs, {mode}, timeout={a.timeout or 'none'}")
+        for name, command in zip(labels, a.commands):
+            print(f"[{name}] {command!r}")
+        return 0
     if a.bench is None:
         return execute(a)
     samples = [[] for _ in a.commands]
@@ -66,7 +97,11 @@ def main():
         for _ in range(a.bench):
             for index, cmd in enumerate(a.commands):
                 single = argparse.Namespace(
-                    timeout=a.timeout, commands=[cmd], first_success=False
+                    timeout=a.timeout,
+                    commands=[cmd],
+                    first_success=False,
+                    labels=[labels[index]],
+                    progress=a.progress,
                 )
                 result = execute(single, samples[index])
                 if result == 130:
@@ -74,13 +109,27 @@ def main():
                 signal.signal(signal.SIGINT, previous)
     finally:
         signal.signal(signal.SIGINT, previous)
+    medians = [median((U * len(s))(*sorted(s)), len(s)) if s else None for s in samples]
+    best = min((v for v in medians if v is not None), default=None)
     for i, sample in enumerate(samples):
-        print(i + 1, safe(a.commands[i]), summary(sample, a.bench))
+        value = medians[i]
+        gap = (
+            "unranked"
+            if value is None
+            else "fastest"
+            if value == best
+            else f"+{(value - best) / 1e9:.9f}s"
+        )
+        print(labels[i], safe(a.commands[i]), summary(sample, a.bench), gap)
     return int(any(len(s) != a.bench for s in samples))
 
 
 def execute(a, sample=None):
+    def label(i):
+        return a.labels[i - 1]
+
     start = time.monotonic()
+    next_update = start
     deadline = start + int(a.timeout[:-1]) if a.timeout else float("inf")
     selector = selectors.DefaultSelector()
     jobs = {}
@@ -116,7 +165,9 @@ def execute(a, sample=None):
             if pos < 0 and len(buf) < 65536 and chunk:
                 break
             size = pos + 1 if pos >= 0 else min(len(buf), 65536)
-            out.write(f"[{i}] ".encode() + buf[:size] + (b"" if pos >= 0 else b"\n"))
+            out.write(
+                f"[{label(i)}] ".encode() + buf[:size] + (b"" if pos >= 0 else b"\n")
+            )
             out.flush()
             buf = buf[size:]
         buffers[stream] = buf
@@ -163,6 +214,18 @@ def execute(a, sample=None):
                     for i, (proc, begin) in jobs.items():
                         if send(proc.pid, signal.SIGTERM):
                             stopping.add(proc.pid)
+            if (
+                result == 255
+                and a.progress
+                and sys.stderr.isatty()
+                and now >= next_update
+            ):
+                print(
+                    f"{len(results)}/{len(a.commands)} complete, {now - start:.1f}s running:",
+                    *(label(j) for j in jobs),
+                    file=sys.stderr,
+                )
+                next_update = now + 1
             if result != 255:
                 for i, (proc, begin) in list(jobs.items()):
                     if (
@@ -190,10 +253,25 @@ def execute(a, sample=None):
         if result == 0:
             sample.append(round(results[0][2] * 1e9))
         return result
+    groups = {}
     for i, rc, t in results:
-        print(f"[{i}] {safe(a.commands[i - 1])} exit={rc} {t:.3f}s")
+        category = (
+            "passed"
+            if rc == 0
+            else "spawnError"
+            if rc == "spawnError"
+            else "failed"
+            if rc != "canceled"
+            else {124: "timeout", 130: "interrupt", 0: "winner-canceled"}.get(
+                result, "canceled"
+            )
+        )
+        groups.setdefault(category, []).append(label(i))
+        print(f"[{label(i)}] {safe(a.commands[i - 1])} exit={rc} {t:.3f}s")
+    for kind, names in groups.items():
+        print(kind, len(names), *names)
     if winner and result == 0:
-        print("Winner", winner)
+        print("Winner", label(winner))
     print(f"Elapsed {time.monotonic() - start:.3f}s")
     return result
 

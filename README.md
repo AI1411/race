@@ -78,3 +78,45 @@ P0 は初版、P1 は追加機能です。
 | P0 | [R04](docs/requirements.md#r04) | [#4 時間制限と割り込み時の停止処理を実装する](https://github.com/AI1411/race/issues/4) | R03 |
 | P0 | [R05](docs/requirements.md#r05) | [#5 最初の成功で残りを停止するモードを追加する](https://github.com/AI1411/race/issues/5) | R04 |
 | P1 | [R06](docs/requirements.md#r06) | [#6 反復計測で所要時間の分布を表示する](https://github.com/AI1411/race/issues/6) | R03 |
+
+## 操作例
+
+### 並列ログに番号の代わりに任意のジョブ名を付ける
+
+```sh
+race --job test 'npm test' --job lint 'npm run lint'
+```
+
+標準出力・標準エラー・結果表・勝者表示に同じ名前を使い、名前を付けずに番号で識別する従来の呼び出しも動く。
+
+### 長時間実行中のジョブと経過時間を表示する
+
+```sh
+race --progress 'npm test' 'npm run build'
+```
+
+端末で実行中の番号・経過時間・完了数を定期表示し、終了済みジョブを一覧から外す。
+
+### 終了時に失敗とキャンセルを分けて要約する
+
+```sh
+race --timeout 30s 'npm test' 'npm run build'
+```
+
+通常失敗・起動失敗・時間切れ・割り込み・勝者確定による停止を区別して件数と対象番号を示す。
+
+### ベンチマーク結果に最速の中央値との差を表示する
+
+```sh
+race --bench 5 './old' './new'
+```
+
+成功した計測の中央値を基に最速との差を表示し、同率最速を区別する。
+
+### コマンドを起動する前に解釈された実行計画を確認する
+
+```sh
+race --dry-run --timeout 10s 'npm test' 'npm run lint'
+```
+
+ジョブ数、各コマンドの境界、実行方式、制限時間を表示し、シェルを起動しない。

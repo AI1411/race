@@ -1,0 +1,16 @@
+namespace race
+
+// 255 means keep waiting. A recorded stop reason takes precedence.
+@export("decision")
+pub fn decision(first:u64,pending:u64,passed:u64,total:u64,reason:u64)->u64 {
+    if reason!=255 {return reason}
+    if first==1 && passed>0 {return 0}
+    if pending>0 {return 255}
+    if passed==total {0} else {1}
+}
+test "first success and interruption" {
+    assert decision(1,1,0,2,255)==255
+    assert decision(1,1,1,2,255)==0
+    assert decision(0,0,1,2,255)==1
+    assert decision(1,1,1,2,130)==130
+}

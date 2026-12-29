@@ -37,3 +37,20 @@ Passed   2/3
 - [ ] 各コマンドの出力に識別子を付け、終了コードと経過時間を集計する
 - [ ] タイムアウトと割り込み時に子プロセスを終了させる
 - [ ] `--bench` で繰り返し計測し、所要時間のばらつきを表示する
+
+## 設計と実装タスク
+
+[要件定義](docs/requirements.md) · [詳細設計](docs/design.md) · [Issue 一覧](https://github.com/AI1411/race/issues)
+
+P0 は初版、P1 は後続の拡張です。
+
+<a name="tasks"></a>
+
+| 優先度 | 要件 | タスク | 先行要件 |
+| --- | --- | --- | --- |
+| P0 | [R01](docs/requirements.md#r01) | [#1 コマンドの解析と並列起動を実装する](https://github.com/AI1411/race/issues/1) | なし |
+| P0 | [R02](docs/requirements.md#r02) | [#2 並行するログに実行元を付ける](https://github.com/AI1411/race/issues/2) | R01 |
+| P0 | [R03](docs/requirements.md#r03) | [#3 全件の終了を待って結果表と終了コードを返す](https://github.com/AI1411/race/issues/3) | R01、R02 |
+| P0 | [R04](docs/requirements.md#r04) | [#4 時間制限と割り込み時の停止処理を実装する](https://github.com/AI1411/race/issues/4) | R03 |
+| P0 | [R05](docs/requirements.md#r05) | [#5 最初の成功で残りを停止するモードを追加する](https://github.com/AI1411/race/issues/5) | R04 |
+| P1 | [R06](docs/requirements.md#r06) | [#6 反復計測で所要時間の分布を表示する](https://github.com/AI1411/race/issues/6) | R03 |

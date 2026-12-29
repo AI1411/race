@@ -25,4 +25,21 @@ with tempfile.TemporaryDirectory() as d:
         "touch a; until test -e b; do sleep .01; done",
         "touch b; until test -e a; do sleep .01; done",
     )
+    import signal
+    import time
+
+    p = sp.Popen([exe, "touch started; exec sleep 20"], stdout=sp.PIPE)
+    try:
+        for _ in range(100):
+            if Path("started").exists():
+                break
+            time.sleep(0.02)
+        assert Path("started").exists()
+        p.send_signal(signal.SIGINT)
+        assert p.wait(timeout=5) == 130
+    finally:
+        if p.poll() is None:
+            p.kill()
+            p.wait()
+    assert run("--first-success", "true", "true").count("Winner") == 1
 print("CLI checks passed")

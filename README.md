@@ -2,14 +2,27 @@
 
 複数のコマンドを並列に実行し、それぞれの終了コードと所要時間をまとめて表示します。テストや静的解析など、互いに独立した処理をまとめて実行するためのツールです。
 
-## ビルドと実行
+## インストール
 
-Linux x86-64、Blood 0.0.26、Clang 16 以上、Python 3.11 以上、Make、Git を使用します。Blood の共有ライブラリを Python 標準ライブラリから呼び出します。初回とソース変更時はリポジトリ直下で以下を実行してください。
+Apple Silicon 搭載の macOS 15 以降に対応しています。ビルドには Xcode Command Line Tools が必要です。
+
+```sh
+brew install ai1411/tap/race
+brew test ai1411/tap/race
+```
+
+Homebrew が Python 3.13 を管理し、Blood 0.0.26 はビルド時だけ使用します。
+
+<details>
+<summary>ソースから開発する場合</summary>
+
+Blood 0.0.26 と Python 3.13 を用意し、リポジトリ直下で実行します。
 
 ```sh
 make check
-./race "echo first" "echo second"
 ```
+
+</details>
 
 ## 拡張機能
 

@@ -10,7 +10,7 @@ import sys
 import time
 from pathlib import Path
 
-lib = ctypes.CDLL(str(Path(__file__).resolve().with_name("core.so")))
+lib = ctypes.CDLL(str(Path(__file__).resolve().with_name("core.dylib")))
 
 
 def bind(name, *types):

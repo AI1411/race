@@ -14,3 +14,16 @@ test "first success and interruption" {
     assert decision(0,0,1,2,255)==1
     assert decision(1,1,1,2,130)==130
 }
+
+@export("median_ns")
+pub fn median_ns(sorted:[u64])->u64 {
+    if sorted.len()==0 {return 0}
+    let mid=sorted.len()/2
+    if sorted.len()%2==1 {return sorted[mid]}
+    let low=sorted[mid-1]
+    low+(sorted[mid]-low)/2
+}
+test "median durations" {
+    assert median_ns([1,2,3])==2
+    assert median_ns([1,3])==2
+}

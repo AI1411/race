@@ -42,4 +42,14 @@ with tempfile.TemporaryDirectory() as d:
             p.kill()
             p.wait()
     assert run("--first-success", "true", "true").count("Winner") == 1
+    import runpy
+
+    summary = runpy.run_path(str(exe))["summary"]
+    assert "median=2.000000s" in summary([3000000000, 1000000000, 2000000000], 3)
+    assert "median=" not in run("--bench", "2", "false", code=1)
+    run("--bench", "0", "touch forbidden", code=2)
+    assert not Path("forbidden").exists()
+    run("--bench", "2", "--first-success", "true", code=2)
+    assert run("--bench", "2", "echo a >> log", "echo b >> log").count("failed=0") == 2
+    assert Path("log").read_text() == "a\nb\na\nb\n"
 print("CLI checks passed")

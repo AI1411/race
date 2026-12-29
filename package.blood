@@ -1,5 +1,5 @@
 Package {
     name: "race"
     version: "0.1.0"
-    ffi: Ffi { symbols: ["decision"] }
+    ffi: Ffi { symbols: ["median_ns", "decision"] }
 }

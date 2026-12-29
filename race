@@ -30,12 +30,24 @@ def safe(s):
 decide = bind("decision", U, U, U, U, U)
 
 
+median = bind("median_ns", ctypes.POINTER(U), U)
+
+
+def summary(sample, rounds):
+    text = f"failed={rounds - len(sample)}"
+    if sample:
+        values = (U * len(sample))(*sorted(sample))
+        text += f" min={values[0] / 1e9:.6f}s median={median(values, len(values)) / 1e9:.6f}s max={values[-1] / 1e9:.6f}s"
+    return text
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Run trusted shell commands concurrently"
     )
     parser.add_argument("--first-success", action="store_true")
     parser.add_argument("--timeout")
+    parser.add_argument("--bench", type=int)
     parser.add_argument("commands", nargs="+")
     a = parser.parse_args()
     if (
@@ -44,6 +56,30 @@ def main():
         and not re.fullmatch("[1-9][0-9]{0,8}s", a.timeout)
     ):
         parser.error("invalid command or timeout")
+    if a.bench is not None and (a.bench < 1 or a.first_success):
+        parser.error("invalid benchmark options")
+    if a.bench is None:
+        return execute(a)
+    samples = [[] for _ in a.commands]
+    previous = signal.getsignal(signal.SIGINT)
+    try:
+        for _ in range(a.bench):
+            for index, cmd in enumerate(a.commands):
+                single = argparse.Namespace(
+                    timeout=a.timeout, commands=[cmd], first_success=False
+                )
+                result = execute(single, samples[index])
+                if result == 130:
+                    return 130
+                signal.signal(signal.SIGINT, previous)
+    finally:
+        signal.signal(signal.SIGINT, previous)
+    for i, sample in enumerate(samples):
+        print(i + 1, safe(a.commands[i]), summary(sample, a.bench))
+    return int(any(len(s) != a.bench for s in samples))
+
+
+def execute(a, sample=None):
     start = time.monotonic()
     deadline = start + int(a.timeout[:-1]) if a.timeout else float("inf")
     selector = selectors.DefaultSelector()
@@ -150,6 +186,10 @@ def main():
             send(proc.pid, signal.SIGKILL)
             proc.wait()
         selector.close()
+    if sample is not None:
+        if result == 0:
+            sample.append(round(results[0][2] * 1e9))
+        return result
     for i, rc, t in results:
         print(f"[{i}] {safe(a.commands[i - 1])} exit={rc} {t:.3f}s")
     if winner and result == 0:
